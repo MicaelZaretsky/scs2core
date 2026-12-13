@@ -1,0 +1,109 @@
+{
+  "version": "1.0.0",
+  "shibata_2026": [
+    {
+      "s": 5,
+      "t": 1,
+      "k": 10,
+      "num_strings": 22,
+      "W": 22,
+      "exact_opt": 31,
+      "evoscs_len": 31,
+      "greedy_len": 38,
+      "saving_vs_greedy_pct": 18.42,
+      "elapsed_ms": 1.51
+    },
+    {
+      "s": 5,
+      "t": 2,
+      "k": 10,
+      "num_strings": 44,
+      "W": 44,
+      "exact_opt": 53,
+      "evoscs_len": 53,
+      "greedy_len": 75,
+      "saving_vs_greedy_pct": 29.33,
+      "elapsed_ms": 2.63
+    },
+    {
+      "s": 6,
+      "t": 2,
+      "k": 12,
+      "num_strings": 52,
+      "W": 52,
+      "exact_opt": 63,
+      "evoscs_len": 63,
+      "greedy_len": 76,
+      "saving_vs_greedy_pct": 17.11,
+      "elapsed_ms": 4.56
+    },
+    {
+      "s": 7,
+      "t": 2,
+      "k": 14,
+      "num_strings": 60,
+      "W": 60,
+      "exact_opt": 73,
+      "evoscs_len": 73,
+      "greedy_len": 99,
+      "saving_vs_greedy_pct": 26.26,
+      "elapsed_ms": 8.92
+    },
+    {
+      "s": 8,
+      "t": 3,
+      "k": 16,
+      "num_strings": 102,
+      "W": 102,
+      "exact_opt": 117,
+      "evoscs_len": 117,
+      "greedy_len": 165,
+      "saving_vs_greedy_pct": 29.09,
+      "elapsed_ms": 60.02
+    },
+    {
+      "s": 10,
+      "t": 2,
+      "k": 20,
+      "num_strings": 84,
+      "W": 84,
+      "exact_opt": 103,
+      "evoscs_len": 103,
+      "greedy_len": 139,
+      "saving_vs_greedy_pct": 25.9,
+      "elapsed_ms": 51.34
+    }
+  ],
+  "c11_speedup": {
+    "sets": 25,
+    "c11_ms": 139.66,
+    "python_ms": 2218.69,
+    "speedup": 15.89
+  },
+  "dna_shotgun": [
+    {
+      "genome_len": 120,
+      "num_reads": 19,
+      "W": 110,
+      "evoscs_len": 122,
+      "greedy_len": 120,
+      "elapsed_ms": 49.43
+    },
+    {
+      "genome_len": 156,
+      "num_reads": 25,
+      "W": 145,
+      "evoscs_len": 160,
+      "greedy_len": 145,
+      "elapsed_ms": 46.72
+    },
+    {
+      "genome_len": 195,
+      "num_reads": 31,
+      "W": 185,
+      "evoscs_len": 198,
+      "greedy_len": 186,
+      "elapsed_ms": 59.13
+    }
+  ]
+}

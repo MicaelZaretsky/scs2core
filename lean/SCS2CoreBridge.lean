@@ -1,9 +1,9 @@
 /-
-  EvoSCS — Standalone Zero-Mathlib Lean 4.24.0 Proof Bridge
+  SCS2Core — Standalone Zero-Mathlib Lean 4.24.0 Proof Bridge
   Core Mathematical Invariants of the Deterministic Factor-2 Shortest Common Superstring Algorithm
 
   Formalizes the key combinatorial, periodicity, and budget-accounting theorems behind
-  `evoscs/scs2.py` and `src/evoscs_core.c` (OpenAI Sep 24, 2026, factor-2 SCS algorithm;
+  `scs2core/scs2.py` and `src/scs2_core.c` (OpenAI Sep 24, 2026, factor-2 SCS algorithm;
   and Shibata Sep 1, 2026, arXiv:2609.01365v1, disproving the factor-2 Greedy conjecture):
 
     1. `vertex_balance_identity`        — Exact hierarchical vertex balance (Lemma 2.2)
@@ -17,7 +17,7 @@
   Zero Mathlib dependencies; compiles directly with Lean 4.24.0 Prelude only.
 -/
 
-namespace EvoSCS
+namespace SCS2Core
 
 /-! ## Section 1: Hierarchical Graph Vertex Balance (Lemma 2.2) -/
 
@@ -169,18 +169,18 @@ theorem factor_two_approximation_bound (W opt addedCost tLen : Nat)
 Exact arithmetic certification of Hiroki Shibata's September 1, 2026 disproof of the
 38-year-old Greedy Superstring Conjecture (`arXiv:2609.01365v1`, `ρ_k ≥ (9k+2)/(4k+4)`):
 for every integer `k ≥ 7` (in particular every even `k ≥ 10`), `(9k + 2) / (4k + 4) > 2`,
-strictly exceeding factor 2 (approaching `9/4 = 2.25`), whereas `EvoSCS` is unconditionally
+strictly exceeding factor 2 (approaching `9/4 = 2.25`), whereas `SCS2Core` is unconditionally
 bounded by `2 * OPT`. -/
 theorem shibata_greedy_exceeds_two (k : Nat) (hk : 7 ≤ k) :
     2 * (4 * k + 4) < 9 * k + 2 := by
   omega
 
-end EvoSCS
+end SCS2Core
 
-#print axioms EvoSCS.vertex_balance_identity
-#print axioms EvoSCS.ordered_window_up_cost
-#print axioms EvoSCS.periodic_agree_same_period
-#print axioms EvoSCS.periodic_agree_pq
-#print axioms EvoSCS.one_free_period_budget
-#print axioms EvoSCS.factor_two_approximation_bound
-#print axioms EvoSCS.shibata_greedy_exceeds_two
+#print axioms SCS2Core.vertex_balance_identity
+#print axioms SCS2Core.ordered_window_up_cost
+#print axioms SCS2Core.periodic_agree_same_period
+#print axioms SCS2Core.periodic_agree_pq
+#print axioms SCS2Core.one_free_period_budget
+#print axioms SCS2Core.factor_two_approximation_bound
+#print axioms SCS2Core.shibata_greedy_exceeds_two

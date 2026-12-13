@@ -3,7 +3,7 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "evoscs"
+name = "scs2core"
 version = "1.0.0"
 description = "Verified deterministic polynomial-time Factor-2 Shortest Common Superstring engine (C11 + Python + Lean 4 bridge)"
 requires-python = ">=3.10"
@@ -12,4 +12,4 @@ dependencies = []
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["evoscs*"]
+include = ["scs2core*"]

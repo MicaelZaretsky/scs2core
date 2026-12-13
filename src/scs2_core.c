@@ -1,5 +1,5 @@
 /*
- * EvoSCS — Native C11 High-Speed Accelerator for the Factor-2 Shortest Common Superstring Algorithm
+ * SCS2-Core — Native C11 High-Speed Accelerator for the Factor-2 Shortest Common Superstring Algorithm
  *
  * Implements in zero-dependency portable C11 (-O3 -std=c11 -Wall -Wextra -Werror):
  *   1. Exact forced substring occurrence counts m(s) & periodic blocking functional B_A(s; m)
@@ -12,13 +12,13 @@
 #include <string.h>
 
 #if defined(_WIN32) || defined(__CYGWIN__)
-  #if defined(EVOSCS_BUILDING_DLL)
-    #define EVOSCS_API __declspec(dllexport)
+  #if defined(SCS2_BUILDING_DLL)
+    #define SCS2_API __declspec(dllexport)
   #else
-    #define EVOSCS_API
+    #define SCS2_API
   #endif
 #else
-  #define EVOSCS_API __attribute__((visibility("default")))
+  #define SCS2_API __attribute__((visibility("default")))
 #endif
 
 /* =========================================================================
@@ -198,7 +198,7 @@ typedef struct {
  *   out_W: sum_{c in Sigma} m(c) <= OPT(S)
  * Returns 0 on success, -1 on error / insufficient out_cap.
  */
-EVOSCS_API int evoscs_forced_counts(
+SCS2_API int scs2_forced_counts(
     const uint8_t *flat_bytes,
     uint32_t n_req,
     const uint32_t *offsets,
@@ -450,7 +450,7 @@ EVOSCS_API int evoscs_forced_counts(
  * Native C11 Exact Held-Karp DP Oracle for SCS (n <= 20)
  * ========================================================================= */
 
-EVOSCS_API int evoscs_held_karp(
+SCS2_API int scs2_held_karp(
     uint32_t n,
     const int32_t *lengths,
     const int32_t *overlap_flat,

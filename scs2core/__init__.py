@@ -1,4 +1,4 @@
-"""EvoSCS — Verified Polynomial-Time Factor-2 Shortest Common Superstring Engine (C11 + Python + Lean 4)."""
+"""SCS2-Core — Verified Polynomial-Time Factor-2 Shortest Common Superstring Engine (C11 + Python + Lean 4)."""
 
 from .scs2 import (
     SCSResult,

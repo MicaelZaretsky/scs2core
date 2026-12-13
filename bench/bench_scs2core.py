@@ -1,4 +1,4 @@
-"""EvoSCS v1.0.0 Reproducible Benchmark Suite (Shibata 2026, DNA Shotgun & C11 Speedup)."""
+"""SCS2-Core v1.0.0 Reproducible Benchmark Suite (Shibata 2026, DNA Shotgun & C11 Speedup)."""
 
 from __future__ import annotations
 
@@ -12,25 +12,25 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from evoscs.scs2 import (
+from scs2core.scs2 import (
     compute_forced_counts,
     compute_forced_counts_py,
     greedy_scs,
     preprocess_strings,
     scs_2approx,
 )
-from tests.test_evoscs import shibata_instance
+from tests.test_scs2core import shibata_instance
 
 
 def main() -> None:
     report: dict = {"version": "1.0.0", "shibata_2026": [], "c11_speedup": {}, "dna_shotgun": []}
     print("=" * 84)
-    print("EvoSCS v1.0.0 — Factor-2 SCS Benchmark (OpenAI Sep 24, 2026 vs Greedy & Shibata 2026)")
+    print("SCS2-Core v1.0.0 — Factor-2 SCS Benchmark (OpenAI Sep 24, 2026 vs Greedy & Shibata 2026)")
     print("=" * 84)
 
     # 1. Shibata (Sep 1, 2026, arXiv:2609.01365v1) Greedy Counterexamples
     print("\n[1] Hiroki Shibata (Sep 2026) Greedy Counterexample Family:")
-    print(f"{'Instance':>18s} | {'|S|':>4s} | {'W (LB)':>6s} | {'OPT':>5s} | {'EvoSCS':>7s} | {'Greedy':>7s} | {'EvoSCS vs Greedy':>16s} | {'Time ms':>8s}")
+    print(f"{'Instance':>18s} | {'|S|':>4s} | {'W (LB)':>6s} | {'OPT':>5s} | {'SCS2-Core':>7s} | {'Greedy':>7s} | {'SCS2-Core vs Greedy':>16s} | {'Time ms':>8s}")
     print("-" * 84)
     for s, t in [(5, 1), (5, 2), (6, 2), (7, 2), (8, 3), (10, 2)]:
         k = 2 * s
@@ -48,7 +48,7 @@ def main() -> None:
         report["shibata_2026"].append({
             "s": s, "t": t, "k": k, "num_strings": len(S),
             "W": res.lower_bound_W, "exact_opt": opt,
-            "evoscs_len": res.length, "greedy_len": g_len,
+            "scs2_len": res.length, "greedy_len": g_len,
             "saving_vs_greedy_pct": round(saving_pct, 2),
             "elapsed_ms": round(dt_ms, 2),
         })
@@ -101,15 +101,15 @@ def main() -> None:
         g_len = len(greedy_scs(reads))
         print(
             f"    Genome #{g_idx} (true_len={len(genome):3d}, reads={len(reads):2d}): "
-            f"W={res.lower_bound_W:3d} | EvoSCS={res.length:3d} ({res.length/res.lower_bound_W:.3f}x W) | "
+            f"W={res.lower_bound_W:3d} | SCS2-Core={res.length:3d} ({res.length/res.lower_bound_W:.3f}x W) | "
             f"Greedy={g_len:3d} | {dt_ms:6.1f} ms"
         )
         report["dna_shotgun"].append({
             "genome_len": len(genome), "num_reads": len(reads), "W": res.lower_bound_W,
-            "evoscs_len": res.length, "greedy_len": g_len, "elapsed_ms": round(dt_ms, 2),
+            "scs2_len": res.length, "greedy_len": g_len, "elapsed_ms": round(dt_ms, 2),
         })
 
-    out_p = ROOT / "bench" / "bench_evoscs_results.json"
+    out_p = ROOT / "bench" / "bench_scs2_results.json"
     out_p.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"\nSaved benchmark report: {out_p}")
 

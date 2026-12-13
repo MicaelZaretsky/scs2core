@@ -1,4 +1,4 @@
-"""Portable build script for EvoSCS native C11 accelerator."""
+"""Portable build script for SCS2-Core native C11 accelerator."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
-SRC = ROOT / "src" / "evoscs_core.c"
-PKG = ROOT / "evoscs"
+SRC = ROOT / "src" / "scs2_core.c"
+PKG = ROOT / "scs2core"
 
 
 def find_cc() -> str:
@@ -24,13 +24,13 @@ def find_cc() -> str:
 def main() -> None:
     cc = find_cc()
     if sys.platform == "win32":
-        out = PKG / "evoscs_core.dll"
-        cmd = [cc, "-O3", "-std=c11", "-Wall", "-Wextra", "-Werror", "-DEVOSCS_BUILDING_DLL", "-shared", str(SRC), "-static-libgcc", "-o", str(out)]
+        out = PKG / "scs2_core.dll"
+        cmd = [cc, "-O3", "-std=c11", "-Wall", "-Wextra", "-Werror", "-DSCS2_BUILDING_DLL", "-shared", str(SRC), "-static-libgcc", "-o", str(out)]
     elif sys.platform == "darwin":
-        out = PKG / "libevoscs_core.dylib"
+        out = PKG / "libscs2_core.dylib"
         cmd = [cc, "-O3", "-std=c11", "-Wall", "-Wextra", "-Werror", "-fPIC", "-dynamiclib", str(SRC), "-o", str(out)]
     else:
-        out = PKG / "libevoscs_core.so"
+        out = PKG / "libscs2_core.so"
         cmd = [cc, "-O3", "-std=c11", "-Wall", "-Wextra", "-Werror", "-fPIC", "-shared", str(SRC), "-o", str(out)]
     print("+", " ".join(cmd))
     subprocess.run(cmd, check=True)

@@ -1,4 +1,4 @@
-"""EvoSCS — Verified Implementation of the Polynomial-Time Factor-2 Shortest Common Superstring Algorithm.
+"""SCS2-Core — Verified Implementation of the Polynomial-Time Factor-2 Shortest Common Superstring Algorithm.
 
 Faithfully implements the deterministic polynomial-time factor-2 algorithm of:
   OpenAI (Sep 24, 2026), "A Polynomial-Time 2-Approximation for Shortest Common Superstring"
@@ -26,15 +26,15 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 def _load_c11_lib() -> Optional[ctypes.CDLL]:
     pkg = Path(__file__).resolve().parent
-    names = ["evoscs_core.dll"] if sys.platform == "win32" else (
-        ["libevoscs_core.dylib"] if sys.platform == "darwin" else ["libevoscs_core.so"]
+    names = ["scs2_core.dll"] if sys.platform == "win32" else (
+        ["libscs2_core.dylib"] if sys.platform == "darwin" else ["libscs2_core.so"]
     )
     for name in names:
         p = pkg / name
         if p.is_file():
             try:
                 lib = ctypes.CDLL(str(p))
-                lib.evoscs_forced_counts.argtypes = [
+                lib.scs2_forced_counts.argtypes = [
                     ctypes.c_char_p,
                     ctypes.c_uint32,
                     ctypes.POINTER(ctypes.c_uint32),
@@ -46,15 +46,15 @@ def _load_c11_lib() -> Optional[ctypes.CDLL]:
                     ctypes.POINTER(ctypes.c_int32),
                     ctypes.POINTER(ctypes.c_int64),
                 ]
-                lib.evoscs_forced_counts.restype = ctypes.c_int
-                lib.evoscs_held_karp.argtypes = [
+                lib.scs2_forced_counts.restype = ctypes.c_int
+                lib.scs2_held_karp.argtypes = [
                     ctypes.c_uint32,
                     ctypes.POINTER(ctypes.c_int32),
                     ctypes.POINTER(ctypes.c_int32),
                     ctypes.POINTER(ctypes.c_int32),
                     ctypes.POINTER(ctypes.c_int32),
                 ]
-                lib.evoscs_held_karp.restype = ctypes.c_int
+                lib.scs2_held_karp.restype = ctypes.c_int
                 return lib
             except OSError:
                 return None
@@ -325,7 +325,7 @@ def compute_forced_counts(req: List[str], *, use_c11: bool = True) -> Tuple[Set[
         out_len = (ctypes.c_uint32 * (max_cap + 1))()
         out_m = (ctypes.c_int32 * (max_cap + 1))()
         out_W = ctypes.c_int64(0)
-        rc = _C11_LIB.evoscs_forced_counts(
+        rc = _C11_LIB.scs2_forced_counts(
             flat,
             ctypes.c_uint32(n_req),
             offs,
@@ -1241,7 +1241,7 @@ def exact_scs_held_karp(strings: Sequence[str]) -> Tuple[int, str]:
         ov_flat = (ctypes.c_int32 * (n * n))(*(ov[i][j] for i in range(n) for j in range(n)))
         opt_c = ctypes.c_int32(0)
         ord_c = (ctypes.c_int32 * n)()
-        if _C11_LIB.evoscs_held_karp(ctypes.c_uint32(n), lens_c, ov_flat, ctypes.byref(opt_c), ord_c) == 0:
+        if _C11_LIB.scs2_held_karp(ctypes.c_uint32(n), lens_c, ov_flat, ctypes.byref(opt_c), ord_c) == 0:
             order = [int(ord_c[i]) for i in range(n)]
             out = req[order[0]]
             for k in range(1, n):

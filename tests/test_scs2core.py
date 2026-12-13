@@ -1,9 +1,9 @@
-"""Comprehensive Oracle & Adversarial Verification Suite for EvoSCS v1.0.0.
+"""Comprehensive Oracle & Adversarial Verification Suite for SCS2-Core v1.0.0.
 
 Tests:
   [1] C11 vs Python compute_forced_counts bit-exact parity (60 diverse instances)
   [2] Exact Held-Karp DP oracle: W <= OPT <= |T| <= 2*W <= 2*OPT across 400+ random & periodic instances
-  [3] Hiroki Shibata (Sep 2026, arXiv:2609.01365v1) >=9/4 Greedy counterexamples (EvoSCS hits exact OPT!)
+  [3] Hiroki Shibata (Sep 2026, arXiv:2609.01365v1) >=9/4 Greedy counterexamples (SCS2-Core hits exact OPT!)
   [4] Synthetic DNA shotgun assembly (with tandem repeats) — certified lower bound W <= OPT <= |T| <= 2*W
   [5] Deep multi-period & Section 4-6 subroutine coverage (collective links, short contacts, host requests, cycles)
 """
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from evoscs.scs2 import (
+from scs2core.scs2 import (
     HostRequestBundle,
     Layer,
     Record,
@@ -132,12 +132,12 @@ def test_3_shibata_2026_greedy_counterexamples() -> None:
         # Every distinct length-k string must start at a distinct index -> OPT >= |S| + (k - 1)
         exact_lb = len(S) + (k - 1)
         assert res.length == exact_lb, f"Expected exact OPT={exact_lb} on Shibata({s},{t}), got {res.length}"
-        assert res.length < len(g), f"EvoSCS should strictly beat Greedy on Shibata({s},{t})"
+        assert res.length < len(g), f"SCS2-Core should strictly beat Greedy on Shibata({s},{t})"
         print(
             f"      - Shibata(s={s}, t={t}, k={k:2d}, |S|={len(S):3d}): "
-            f"EvoSCS={res.length:3d} (EXACT 1.000x OPT!) vs Greedy={len(g):3d} ({len(g)/res.length:.2f}x OPT)"
+            f"SCS2-Core={res.length:3d} (EXACT 1.000x OPT!) vs Greedy={len(g):3d} ({len(g)/res.length:.2f}x OPT)"
         )
-    print("[3/5] Hiroki Shibata (Sep 2026) Greedy Counterexamples — EvoSCS achieves exact OPT -> PASS")
+    print("[3/5] Hiroki Shibata (Sep 2026) Greedy Counterexamples — SCS2-Core achieves exact OPT -> PASS")
 
 
 def test_4_dna_shotgun_tandem_repeats() -> None:
@@ -235,7 +235,7 @@ def test_5_section4_to_6_subroutine_coverage() -> None:
 def main() -> None:
     t0 = time.perf_counter()
     print("=" * 80)
-    print("EvoSCS v1.0.0 — Factor-2 Shortest Common Superstring Verification Suite")
+    print("SCS2-Core v1.0.0 — Factor-2 Shortest Common Superstring Verification Suite")
     print("=" * 80)
     test_1_c11_vs_python_forced_counts_parity()
     test_2_exact_held_karp_oracle_400_instances()
@@ -243,7 +243,7 @@ def main() -> None:
     test_4_dna_shotgun_tandem_repeats()
     test_5_section4_to_6_subroutine_coverage()
     print("=" * 80)
-    print(f"ALL 5/5 EVOSCS VERIFICATION SUITES PASSED (0 failures) in {time.perf_counter() - t0:.2f}s")
+    print(f"ALL 5/5 SCS2CORE VERIFICATION SUITES PASSED (0 failures) in {time.perf_counter() - t0:.2f}s")
     print("=" * 80)
 
 

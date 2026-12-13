@@ -11,7 +11,7 @@ Guarantees for EVERY finite string collection S:
 
 Also includes baselines & exact oracle:
   - greedy_scs(S): classical maximum-overlap Greedy
-  - exact_scs_held_karp(S): exact O(n^2 * 2^n) DP oracle for n <= 16
+  - exact_scs_held_karp(S): exact O(n^2 * 2^n) DP oracle (C11 for n <= 20, Python fallback)
 """
 
 from __future__ import annotations
@@ -37,6 +37,7 @@ def _load_c11_lib() -> Optional[ctypes.CDLL]:
                 lib.scs2_forced_counts.argtypes = [
                     ctypes.c_char_p,
                     ctypes.c_uint32,
+                    ctypes.c_uint32,
                     ctypes.POINTER(ctypes.c_uint32),
                     ctypes.POINTER(ctypes.c_uint32),
                     ctypes.c_uint32,
@@ -47,6 +48,23 @@ def _load_c11_lib() -> Optional[ctypes.CDLL]:
                     ctypes.POINTER(ctypes.c_int64),
                 ]
                 lib.scs2_forced_counts.restype = ctypes.c_int
+                if hasattr(lib, "scs2_base_edges"):
+                    lib.scs2_base_edges.argtypes = [
+                        ctypes.c_char_p,
+                        ctypes.c_uint32,
+                        ctypes.c_uint32,
+                        ctypes.POINTER(ctypes.c_uint32),
+                        ctypes.POINTER(ctypes.c_uint32),
+                        ctypes.c_uint32,
+                        ctypes.POINTER(ctypes.c_uint32),
+                        ctypes.POINTER(ctypes.c_uint32),
+                        ctypes.POINTER(ctypes.c_uint32),
+                        ctypes.POINTER(ctypes.c_uint32),
+                        ctypes.POINTER(ctypes.c_int32),
+                        ctypes.POINTER(ctypes.c_int32),
+                        ctypes.POINTER(ctypes.c_int64),
+                    ]
+                    lib.scs2_base_edges.restype = ctypes.c_int
                 lib.scs2_held_karp.argtypes = [
                     ctypes.c_uint32,
                     ctypes.POINTER(ctypes.c_int32),
@@ -62,6 +80,12 @@ def _load_c11_lib() -> Optional[ctypes.CDLL]:
 
 
 _C11_LIB = _load_c11_lib()
+_C11_MAX_SUBSTRINGS = 1 << 24
+
+
+def has_c11_accelerator() -> bool:
+    """Return True iff the native C11 shared library was loaded successfully."""
+    return _C11_LIB is not None
 
 
 @dataclass(frozen=True)
@@ -303,52 +327,53 @@ def compute_forced_counts_py(req: List[str]) -> Tuple[Set[str], Dict[str, int], 
 
 def compute_forced_counts(req: List[str], *, use_c11: bool = True) -> Tuple[Set[str], Dict[str, int], int]:
     """Compute substring closure V, forced occurrence counts m(s), and W = sum_c m(c) <= OPT(S).
-    Automatically uses native C11 accelerator for single-byte ASCII/Latin-1 strings (~100x faster).
+    Automatically uses native C11 accelerator for ASCII strings.
     """
     if not req:
         return {""}, {}, 0
     if use_c11 and _C11_LIB is not None and all(s.isascii() for s in req):
-        parts = [s.encode("ascii") for s in req]
-        flat = b"".join(parts)
-        n_req = len(parts)
-        offs = (ctypes.c_uint32 * n_req)()
-        lens = (ctypes.c_uint32 * n_req)()
-        pos = 0
-        max_cap = 0
-        for i, b in enumerate(parts):
-            offs[i] = pos
-            lens[i] = len(b)
-            pos += len(b)
-            max_cap += (len(b) * (len(b) + 1)) // 2
-        out_num = ctypes.c_uint32(0)
-        out_off = (ctypes.c_uint32 * (max_cap + 1))()
-        out_len = (ctypes.c_uint32 * (max_cap + 1))()
-        out_m = (ctypes.c_int32 * (max_cap + 1))()
-        out_W = ctypes.c_int64(0)
-        rc = _C11_LIB.scs2_forced_counts(
-            flat,
-            ctypes.c_uint32(n_req),
-            offs,
-            lens,
-            ctypes.c_uint32(max_cap + 1),
-            ctypes.byref(out_num),
-            out_off,
-            out_len,
-            out_m,
-            ctypes.byref(out_W),
-        )
-        if rc == 0:
-            flat_str = "".join(req)
-            V: Set[str] = {""}
-            m: Dict[str, int] = {}
-            cnt = int(out_num.value)
-            for i in range(cnt):
-                o = int(out_off[i])
-                ln = int(out_len[i])
-                sub = flat_str[o : o + ln]
-                V.add(sub)
-                m[sub] = int(out_m[i])
-            return V, m, int(out_W.value)
+        max_cap = sum((len(s) * (len(s) + 1)) // 2 for s in req)
+        if max_cap <= _C11_MAX_SUBSTRINGS:
+            parts = [s.encode("ascii") for s in req]
+            flat = b"".join(parts)
+            n_req = len(parts)
+            offs = (ctypes.c_uint32 * n_req)()
+            lens = (ctypes.c_uint32 * n_req)()
+            pos = 0
+            for i, b in enumerate(parts):
+                offs[i] = pos
+                lens[i] = len(b)
+                pos += len(b)
+            out_num = ctypes.c_uint32(0)
+            out_off = (ctypes.c_uint32 * (max_cap + 1))()
+            out_len = (ctypes.c_uint32 * (max_cap + 1))()
+            out_m = (ctypes.c_int32 * (max_cap + 1))()
+            out_W = ctypes.c_int64(0)
+            rc = _C11_LIB.scs2_forced_counts(
+                flat,
+                ctypes.c_uint32(len(flat)),
+                ctypes.c_uint32(n_req),
+                offs,
+                lens,
+                ctypes.c_uint32(max_cap + 1),
+                ctypes.byref(out_num),
+                out_off,
+                out_len,
+                out_m,
+                ctypes.byref(out_W),
+            )
+            if rc == 0:
+                flat_str = "".join(req)
+                V: Set[str] = {""}
+                m: Dict[str, int] = {}
+                cnt = int(out_num.value)
+                for i in range(cnt):
+                    o = int(out_off[i])
+                    ln = int(out_len[i])
+                    sub = flat_str[o : o + ln]
+                    V.add(sub)
+                    m[sub] = int(out_m[i])
+                return V, m, int(out_W.value)
     return compute_forced_counts_py(req)
 
 
@@ -404,21 +429,92 @@ class Group:
 
 
 def build_base_edges(V: Set[str], m: Dict[str, int]) -> Tuple[Dict[str, int], Dict[str, int]]:
-    """Compute u(s) and d(s) multiplicities (2.8) for nonempty s in V."""
-    alpha = sorted({c for s in m if len(s) == 1 for c in s})
+    """Compute u(s) and d(s) multiplicities (2.8) for nonempty s in V in O(|V|) time."""
+    _ = V
+    left_sum: Dict[str, int] = defaultdict(int)
+    right_sum: Dict[str, int] = defaultdict(int)
+    for s, ms in m.items():
+        if ms > 0 and len(s) >= 2:
+            left_sum[s[1:]] += ms
+            right_sum[s[:-1]] += ms
     u_mult: Dict[str, int] = {}
     d_mult: Dict[str, int] = {}
     for s, ms in m.items():
         if ms <= 0:
             continue
-        lu = ms - sum(m.get(c + s, 0) for c in alpha)
-        ld = ms - sum(m.get(s + c, 0) for c in alpha)
+        lu = ms - left_sum.get(s, 0)
+        ld = ms - right_sum.get(s, 0)
         assert lu >= 0 and ld >= 0
         if lu > 0:
             u_mult[s] = lu
         if ld > 0:
             d_mult[s] = ld
     return u_mult, d_mult
+
+
+def _compute_base_edges_fast(
+    req: List[str],
+    *,
+    use_c11: bool = True,
+) -> Tuple[int, Dict[str, int], Dict[str, int], int]:
+    """Compute (|V|, u_mult, d_mult, W) directly via C11 sparse edge extraction when available."""
+    if not req:
+        return 1, {}, {}, 0
+    if use_c11 and _C11_LIB is not None and hasattr(_C11_LIB, "scs2_base_edges") and all(s.isascii() for s in req):
+        max_cap = sum((len(s) * (len(s) + 1)) // 2 for s in req)
+        if max_cap <= _C11_MAX_SUBSTRINGS:
+            parts = [s.encode("ascii") for s in req]
+            flat = b"".join(parts)
+            n_req = len(parts)
+            offs = (ctypes.c_uint32 * n_req)()
+            lens = (ctypes.c_uint32 * n_req)()
+            pos = 0
+            for i, b in enumerate(parts):
+                offs[i] = pos
+                lens[i] = len(b)
+                pos += len(b)
+            out_num_subs = ctypes.c_uint32(0)
+            out_num_edges = ctypes.c_uint32(0)
+            out_off = (ctypes.c_uint32 * (max_cap + 1))()
+            out_len = (ctypes.c_uint32 * (max_cap + 1))()
+            out_u = (ctypes.c_int32 * (max_cap + 1))()
+            out_d = (ctypes.c_int32 * (max_cap + 1))()
+            out_W = ctypes.c_int64(0)
+            rc = _C11_LIB.scs2_base_edges(
+                flat,
+                ctypes.c_uint32(len(flat)),
+                ctypes.c_uint32(n_req),
+                offs,
+                lens,
+                ctypes.c_uint32(max_cap + 1),
+                ctypes.byref(out_num_subs),
+                ctypes.byref(out_num_edges),
+                out_off,
+                out_len,
+                out_u,
+                out_d,
+                ctypes.byref(out_W),
+            )
+            if rc == 0:
+                flat_str = "".join(req)
+                u_mult: Dict[str, int] = {}
+                d_mult: Dict[str, int] = {}
+                ecnt = int(out_num_edges.value)
+                for i in range(ecnt):
+                    o = int(out_off[i])
+                    ln = int(out_len[i])
+                    sub = flat_str[o : o + ln]
+                    uv = int(out_u[i])
+                    dv = int(out_d[i])
+                    if uv > 0:
+                        u_mult[sub] = uv
+                    if dv > 0:
+                        d_mult[sub] = dv
+                # +1 accounts for empty string "" in V
+                return int(out_num_subs.value) + 1, u_mult, d_mult, int(out_W.value)
+    V, m, W = compute_forced_counts(req, use_c11=use_c11)
+    u_mult, d_mult = build_base_edges(V, m)
+    return len(V), u_mult, d_mult, W
 
 
 def decompose_into_layers(
@@ -849,14 +945,13 @@ def fulfill_host_requests(
     return total_cost
 
 
-def scs_2approx(strings: Sequence[str]) -> SCSResult:
+def scs_2approx(strings: Sequence[str], *, use_c11: bool = True) -> SCSResult:
     """Run the deterministic polynomial-time Factor-2 Shortest Common Superstring algorithm."""
     req = preprocess_strings(strings)
     if not req:
         return SCSResult("", 0, 0, 1.0, 0, 1, 0, 0, 0, {})
 
-    V, m, W = compute_forced_counts(req)
-    u_mult, d_mult = build_base_edges(V, m)
+    num_V, u_mult, d_mult, W = _compute_base_edges_fast(req, use_c11=use_c11)
     groups, all_layers = decompose_into_layers(u_mult, d_mult, W)
 
     added_edges: List[Tuple[str, str, str]] = []
@@ -1173,7 +1268,7 @@ def scs_2approx(strings: Sequence[str]) -> SCSResult:
         lower_bound_W=W,
         ratio_vs_W=len(T) / float(W),
         num_required=len(req),
-        num_substrings_V=len(V),
+        num_substrings_V=num_V,
         num_layers=len(all_layers),
         num_groups=len(groups),
         added_up_cost=added_up_cost,
@@ -1195,36 +1290,70 @@ def max_overlap(a: str, b: str) -> int:
 
 
 def greedy_scs(strings: Sequence[str]) -> str:
-    """Classical Tarhio-Ukkonen / BJLTY Maximum-Overlap Greedy algorithm."""
+    """Classical Tarhio-Ukkonen / BJLTY Maximum-Overlap Greedy algorithm (incremental O(n^2 * L) overlap table)."""
     pool = preprocess_strings(strings)
     if not pool:
         return ""
+    n = len(pool)
+    if n == 1:
+        return pool[0]
+
+    # Maintain exact pairwise overlap matrix (row i -> col j) and per-row best (ov, -j)
+    # Tie-breaking matches lexicographically smallest (i, j) with maximum overlap.
+    ov: List[List[int]] = [
+        [0 if i == j else max_overlap(pool[i], pool[j]) for j in range(n)]
+        for i in range(n)
+    ]
     while len(pool) > 1:
+        m = len(pool)
         best_ov = -1
-        best_pair = (0, 1)
-        n = len(pool)
-        for i in range(n):
-            si = pool[i]
-            for j in range(n):
+        best_i = 0
+        best_j = 1
+        for i in range(m):
+            row = ov[i]
+            # Fast inner max scan preserving smallest j on ties
+            r_best = -1
+            r_j = -1
+            for j in range(m):
                 if i == j:
                     continue
-                ov = max_overlap(si, pool[j])
-                if ov > best_ov:
-                    best_ov = ov
-                    best_pair = (i, j)
-        i, j = best_pair
-        merged = pool[i] + pool[j][best_ov:]
-        hi, lo = max(i, j), min(i, j)
+                val = row[j]
+                if val > r_best:
+                    r_best = val
+                    r_j = j
+            if r_best > best_ov:
+                best_ov = r_best
+                best_i = i
+                best_j = r_j
+
+        merged = pool[best_i] + pool[best_j][best_ov:]
+        hi, lo = (best_i, best_j) if best_i > best_j else (best_j, best_i)
         pool.pop(hi)
         pool.pop(lo)
-        # Drop any string absorbed into merged
-        pool = [s for s in pool if s not in merged]
+        ov.pop(hi)
+        ov.pop(lo)
+        for row in ov:
+            row.pop(hi)
+            row.pop(lo)
+
+        # Drop any string absorbed into merged (defensive; never triggers on substring-free pools)
+        keep_idx = [k for k, s in enumerate(pool) if s not in merged]
+        if len(keep_idx) != len(pool):
+            pool = [pool[k] for k in keep_idx]
+            ov = [[ov[r][c] for c in keep_idx] for r in keep_idx]
+
+        # Append merged and compute only its new row and column (O(n * L))
+        m_new = len(pool)
+        new_row = [max_overlap(merged, pool[j]) for j in range(m_new)] + [0]
+        for i in range(m_new):
+            ov[i].append(max_overlap(pool[i], merged))
+        ov.append(new_row)
         pool.append(merged)
     return pool[0]
 
 
 def exact_scs_held_karp(strings: Sequence[str]) -> Tuple[int, str]:
-    """Exact optimal SCS via O(n^2 * 2^n) Held-Karp DP (ground-truth oracle for n <= 16)."""
+    """Exact optimal SCS via O(n^2 * 2^n) Held-Karp DP (C11 for n <= 20, Python fallback)."""
     req = preprocess_strings(strings)
     n = len(req)
     if n == 0:

@@ -10,7 +10,7 @@
     2. `ordered_window_up_cost`         — Exact up-edge cost `d - b` for both `c <= b` and `c > b` (Lemma 4.1)
     3. `periodic_agree_same_period`     — Equal-period agreement bound `< p` (Lemma 3.4a)
     4. `periodic_agree_pq`              — Two-period Fine-Wilf agreement bound `< p + q` (Lemma 3.4b)
-    5. `band_join_budget_ok`            — Ordered band join & one-free-period internal join (Lemmas 4.2 & 6.1)
+    5. `one_free_period_budget`         — Collective k-layer budget leaving one free period (Lemma 6.1)
     6. `factor_two_approximation_bound` — Certified `|T| <= 2 * W <= 2 * OPT` (Theorem 1.1 & 6.3)
     7. `shibata_greedy_exceeds_two`     — Exact proof that `(9k+2)/(4k+4) > 2` for all `k >= 7` (0 extra postulates)
 

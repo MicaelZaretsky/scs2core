@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: linux-gcc
+            os: ubuntu-latest
+            cc: gcc
+          - label: linux-clang
+            os: ubuntu-latest
+            cc: clang
+          - label: macos-clang
+            os: macos-latest
+            cc: clang
+          - label: windows-mingw-gcc
+            os: windows-latest
+            cc: gcc
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build native C11 accelerator
+        env:
+          CC: ${{ matrix.cc }}
+        run: python build.py
+
+      - name: Strict C11 pedantic & shadow check (plus GCC -fanalyzer on Linux)
+        env:
+          CC: ${{ matrix.cc }}
+        shell: bash
+        run: |
+          $CC -O2 -std=c11 -Wall -Wextra -Werror -Wpedantic -Wshadow -fsyntax-only src/scs2_core.c
+          if [ "${{ matrix.label }}" = "linux-gcc" ]; then
+            $CC -O2 -std=c11 -Wall -Wextra -Werror -Wpedantic -Wshadow -fanalyzer -fsyntax-only src/scs2_core.c
+          fi
+
+      - name: Verify native C11 library loads & run full verification suite
+        run: |
+          python -c "import scs2core; assert scs2core.has_c11_accelerator(), 'C11 library failed to load'"
+          python tests/test_scs2core.py
+
+  sanitizers:
+    name: C11 ASan + UBSan (${{ matrix.cc }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile and run standalone C11 harness under ASan + UBSan
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          $CC -O1 -g -std=c11 -Wall -Wextra -Werror -Wpedantic -Wshadow \
+            -fsanitize=address,undefined -fno-sanitize-recover=all \
+            src/scs2_core.c tests/c_sanitizer_test.c -o c_sanitizer_test
+          ./c_sanitizer_test
+
+  pure-python-fallback:
+    name: Pure-Python Fallback (no C11 library)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run full verification suite without compiling C11 library
+        run: |
+          python -c "import scs2core.scs2 as m; assert m._C11_LIB is None"
+          python tests/test_scs2core.py
+
+  lean4-proof:
+    name: Lean 4.24.0 Kernel Verification (0 sorry, 0 Mathlib)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lean 4.24.0 via elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.24.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Verify standalone Lean 4 bridge with strict flags & check axioms
+        run: |
+          lean --version
+          lean -DautoImplicit=false -DrelaxedAutoImplicit=false lean/SCS2CoreBridge.lean | tee lean_output.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          src = Path("lean/SCS2CoreBridge.lean").read_text(encoding="utf-8")
+          for bad in [r"\bsorry\b", r"\badmit\b", r"\baxiom\b", r"\bunsafe\b", r"\bimplemented_by\b", r"\bextern\b", r"\bnative_decide\b", r"\bpartial\s+def\b", r"\bopaque\b"]:
+              assert not re.search(bad, src), f"Forbidden token matched in Lean file: {bad}"
+          out = Path("lean_output.txt").read_text(encoding="utf-8")
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          lines = [ln.strip() for ln in out.splitlines() if "depends on axioms:" in ln]
+          assert len(lines) == 7, f"Expected 7 #print axioms lines, got {len(lines)}"
+          for ln in lines:
+              m = re.search(r"\[([^\]]*)\]", ln)
+              assert m, f"Could not parse axioms in {ln}"
+              axs = {a.strip() for a in m.group(1).split(",") if a.strip()}
+              assert axs <= allowed, f"Unexpected custom axiom in {ln}: {axs - allowed}"
+          print("Lean 4.24.0 axiom & hygiene audit PASSED (7/7 theorems, standard axioms only)")
+          PY

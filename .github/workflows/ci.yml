@@ -116,11 +116,11 @@ jobs:
           out = Path("lean_output.txt").read_text(encoding="utf-8")
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           lines = [ln.strip() for ln in out.splitlines() if "depends on axioms:" in ln]
-          assert len(lines) == 7, f"Expected 7 #print axioms lines, got {len(lines)}"
+          assert len(lines) == 8, f"Expected 8 #print axioms lines, got {len(lines)}"
           for ln in lines:
               m = re.search(r"\[([^\]]*)\]", ln)
               assert m, f"Could not parse axioms in {ln}"
               axs = {a.strip() for a in m.group(1).split(",") if a.strip()}
               assert axs <= allowed, f"Unexpected custom axiom in {ln}: {axs - allowed}"
-          print("Lean 4.24.0 axiom & hygiene audit PASSED (7/7 theorems, standard axioms only)")
+          print("Lean 4.24.0 axiom & hygiene audit PASSED (8/8 theorems, standard axioms only)")
           PY

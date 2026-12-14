@@ -10,6 +10,11 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/MicaelZaretsky/scs2core"
+Repository = "https://github.com/MicaelZaretsky/scs2core"
+Issues = "https://github.com/MicaelZaretsky/scs2core/issues"
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["scs2core*"]

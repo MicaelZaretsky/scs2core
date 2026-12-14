@@ -1,6 +1,6 @@
 # SCS2-Core — Deterministic Polynomial-Time Factor-2 Shortest Common Superstring Engine (C11 + Python + Lean 4)
 
-[![CI](https://img.shields.io/badge/CI-Linux%20%7C%20macOS%20%7C%20Windows%20%7C%20ASan%2FUBSan%20%7C%20Lean%204.24-brightgreen)](.github/workflows/ci.yml)
+[![CI](https://github.com/MicaelZaretsky/scs2core/actions/workflows/ci.yml/badge.svg)](https://github.com/MicaelZaretsky/scs2core/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-zero%20(C11%20%2B%20Python%20stdlib)-informational)](pyproject.toml)
 

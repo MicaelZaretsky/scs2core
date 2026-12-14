@@ -54,9 +54,7 @@ static inline uint64_t fnv1a_bytes(const uint8_t *p, uint32_t len) {
     return h;
 }
 
-/* =========================================================================
- * Fast FNV-1a 64-bit Hash Table for Substrings
- * ========================================================================= */
+/* FNV-1a 64-bit open-addressed hash table for substrings. */
 
 typedef struct {
     uint32_t off;     /* offset into flat text pool */
@@ -115,9 +113,7 @@ static inline void ht_insert(sub_ht_t *ht, uint64_t h, int32_t id) {
     ht->slots[idx] = id;
 }
 
-/* =========================================================================
- * Cache-Friendly Active Word Array & Blocking Functional B_A(s; m)
- * ========================================================================= */
+/* Active word array and blocking functional B_A(s; m). */
 
 /* Compact contiguous descriptor for active words with length >= 3 and m(r) > 0.
  * Stored in strictly non-increasing order of length for early loop exit and L1 locality. */
@@ -196,7 +192,7 @@ static int64_t eval_blocking_sum(const block_ctx_t *ctx,
         if (lr < min_lr) {
             break;
         }
-        /* 1-cycle dual Bloom filters: s subseteq mid(r) subseteq P^inf */
+        /* Dual Bloom pre-filters: s subseteq mid(r) subseteq P^inf */
         if ((aw->mid_char_mask & s_cmask) != s_cmask) continue;
         if ((aw->mid_char_mask & inv_P_cmask) != 0ULL) continue;
         if ((aw->mid_bi_mask & inv_P_bmask) != 0ULL) continue;
@@ -205,7 +201,7 @@ static int64_t eval_blocking_sum(const block_ctx_t *ctx,
         const uint32_t mid_len = lr - 2u;
         const uint8_t *r = pool + aw->off;
 
-        /* 1-cycle precomputed KMP periodicity filter for p < 64, fallback for p >= 64 */
+        /* Precomputed KMP periodicity filter for p < 64, fallback for p >= 64 */
         if (mid_len > p) {
             if (p < 64u) {
                 if ((aw->mid_per_mask & p_bit) == 0ULL) continue;
@@ -256,13 +252,13 @@ static int64_t eval_blocking_sum(const block_ctx_t *ctx,
     return total;
 }
 
-/* Active rule entry attached to a prefix w = v[:|v| - k*p] ONLY when m(v) > B_A(v; m). */
+/* Active rule entry attached to a prefix w = v[:|v| - k*p] when m(v) > B_A(v; m). */
 typedef struct {
     int32_t  v_id;
     uint32_t p;
     uint32_t k;
-    uint64_t p_hash; /* FNV-1a hash of template P = v[:p] for O(1) deduplication */
     int32_t  next;
+    uint64_t p_hash; /* FNV-1a hash of template P = v[:p] for O(1) deduplication */
 } rule_node_t;
 
 typedef struct {
@@ -339,7 +335,7 @@ static int scs2_solve_forced_internal(
         return -1;
     }
 
-    /* Insert all distinct nonempty substrings while capturing exact O(1) pref_id and suff_id! */
+    /* Insert all distinct nonempty substrings while capturing O(1) pref_id and suff_id. */
     uint32_t num_subs = 0u;
     for (uint32_t i = 0; i < n_req; ++i) {
         uint32_t base = offsets[i];
@@ -379,6 +375,7 @@ static int scs2_solve_forced_internal(
     ht_free(&ht);
 
     /* Bucket substring IDs by length 1..max_len */
+    int status = -1;
     uint32_t *len_counts = (uint32_t *)calloc((size_t)(max_len + 2u), sizeof(uint32_t));
     uint32_t *len_starts = (uint32_t *)malloc((size_t)(max_len + 2u) * sizeof(uint32_t));
     int32_t  *by_len     = (int32_t  *)malloc((size_t)(num_subs + 1u) * sizeof(int32_t));
@@ -395,10 +392,7 @@ static int scs2_solve_forced_internal(
 
     if (!len_counts || !len_starts || !by_len || !rule_head || !left_sum ||
         !right_sum || !active_arr || !kmp_pi || !rules || !dedup) {
-        free(len_counts); free(len_starts); free(by_len); free(rule_head);
-        free(left_sum); free(right_sum); free(active_arr); free(kmp_pi);
-        free(rules); free(dedup); free(entries);
-        return -1;
+        goto cleanup;
     }
 
     for (uint32_t i = 0; i < num_subs; ++i) {
@@ -430,7 +424,7 @@ static int scs2_solve_forced_internal(
             const uint8_t *s = flat_bytes + entries[sid].off;
             int64_t lb = entries[sid].is_req ? 1 : 0;
 
-            /* O(1) exact left/right extension sums already accumulated from length L+1! */
+            /* Left/right extension sums already accumulated from length L+1. */
             if (left_sum[sid] > lb) lb = left_sum[sid];
             if (right_sum[sid] > lb) lb = right_sum[sid];
 
@@ -438,7 +432,7 @@ static int scs2_solve_forced_internal(
             uint64_t s_bmask = 0ULL;
             int s_bloom_ready = 0;
 
-            /* Deduplicate rules hitting `sid` by (p, P) keeping ONLY max k per distinct template! */
+            /* Deduplicate rules hitting sid by (p, P), keeping max k per template. */
             if (rule_head[sid] >= 0) {
                 uint32_t dedup_cnt = 0u;
                 for (int32_t rn = rule_head[sid]; rn >= 0; rn = rules[rn].next) {
@@ -460,10 +454,7 @@ static int scs2_solve_forced_internal(
                             dedup_cap *= 2u;
                             dedup_rule_t *nd = (dedup_rule_t *)realloc(dedup, (size_t)dedup_cap * sizeof(dedup_rule_t));
                             if (!nd) {
-                                free(len_counts); free(len_starts); free(by_len); free(rule_head);
-                                free(left_sum); free(right_sum); free(active_arr); free(kmp_pi);
-                                free(rules); free(dedup); free(entries);
-                                return -1;
+                                goto cleanup;
                             }
                             dedup = nd;
                         }
@@ -484,10 +475,7 @@ static int scs2_solve_forced_internal(
             }
 
             if (lb > (int64_t)INT32_MAX) {
-                free(len_counts); free(len_starts); free(by_len); free(rule_head);
-                free(left_sum); free(right_sum); free(active_arr); free(kmp_pi);
-                free(rules); free(dedup); free(entries);
-                return -1;
+                goto cleanup;
             }
             entries[sid].m_val = (int32_t)lb;
             if (lb > 0) {
@@ -495,7 +483,7 @@ static int scs2_solve_forced_internal(
                     left_sum[entries[sid].suff_id] += lb;
                     right_sum[entries[sid].pref_id] += lb;
 
-                    /* O(L) KMP border chain enumerates ALL periods 1 <= p < L of s! */
+                    /* KMP border chain enumerates all periods 1 <= p < L of s in O(L). */
                     kmp_pi[0] = 0u;
                     uint32_t j = 0u;
                     for (uint32_t i = 1u; i < L; ++i) {
@@ -522,18 +510,12 @@ static int scs2_solve_forced_internal(
                                 rem -= p;
                                 if (rule_cnt >= rule_cap) {
                                     if (rule_cap > (1u << 26)) {
-                                        free(len_counts); free(len_starts); free(by_len); free(rule_head);
-                                        free(left_sum); free(right_sum); free(active_arr); free(kmp_pi);
-                                        free(rules); free(dedup); free(entries);
-                                        return -1;
+                                        goto cleanup;
                                     }
                                     rule_cap *= 2u;
                                     rule_node_t *nr = (rule_node_t *)realloc(rules, (size_t)rule_cap * sizeof(rule_node_t));
                                     if (!nr) {
-                                        free(len_counts); free(len_starts); free(by_len); free(rule_head);
-                                        free(left_sum); free(right_sum); free(active_arr); free(kmp_pi);
-                                        free(rules); free(dedup); free(entries);
-                                        return -1;
+                                        goto cleanup;
                                     }
                                     rules = nr;
                                 }
@@ -549,7 +531,7 @@ static int scs2_solve_forced_internal(
                     }
                 }
 
-                /* Only words of length >= 3 can EVER contribute to B_A(s; m) (since lr >= ls + 2 >= 3)! */
+                /* Only words of length >= 3 can contribute to B_A(s; m) (since lr >= ls + 2). */
                 if (L >= 3u) {
                     active_word_t *aw = &active_arr[active_cnt++];
                     aw->off = entries[sid].off;
@@ -559,7 +541,7 @@ static int scs2_solve_forced_internal(
                     const uint8_t *mid = s + 1u;
                     const uint32_t mlen = L - 2u;
                     compute_word_bloom(mid, mlen, &aw->mid_char_mask, &aw->mid_bi_mask);
-                    /* Precompute KMP period bitmask of mid = s[1..L-2] for O(1) filtering! */
+                    /* Precompute KMP period bitmask of mid = s[1..L-2]. */
                     uint64_t pmask = 0ULL;
                     if (mlen >= 2u) {
                         kmp_pi[0] = 0u;
@@ -588,21 +570,29 @@ static int scs2_solve_forced_internal(
         W += (int64_t)entries[by_len[idx]].m_val;
     }
 
-    free(len_counts);
-    free(len_starts);
-    free(by_len);
-    free(rule_head);
-    free(active_arr);
-    free(kmp_pi);
-    free(rules);
-    free(dedup);
-
     res->entries = entries;
     res->left_sum = left_sum;
     res->right_sum = right_sum;
     res->num_subs = num_subs;
     res->W = W;
-    return 0;
+    entries = NULL;
+    left_sum = NULL;
+    right_sum = NULL;
+    status = 0;
+
+cleanup:
+    free(len_counts);
+    free(len_starts);
+    free(by_len);
+    free(rule_head);
+    free(left_sum);
+    free(right_sum);
+    free(active_arr);
+    free(kmp_pi);
+    free(rules);
+    free(dedup);
+    free(entries);
+    return status;
 }
 
 /*

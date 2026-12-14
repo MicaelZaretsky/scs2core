@@ -1,20 +1,21 @@
 /-
-  SCS2Core — Standalone Zero-Mathlib Lean 4.24.0 Proof Bridge
-  Core Mathematical Invariants of the Deterministic Factor-2 Shortest Common Superstring Algorithm
+  SCS2Core — Standalone Lean 4.24.0 Scratchpad for Periodicity & Budget Lemmas
 
-  Formalizes the key combinatorial, periodicity, and budget-accounting theorems behind
-  `scs2core/scs2.py` and `src/scs2_core.c` (OpenAI Sep 24, 2026, factor-2 SCS algorithm;
-  and Shibata Sep 1, 2026, arXiv:2609.01365v1, disproving the factor-2 Greedy conjecture):
+  Self-contained Lean 4 checks (zero Mathlib, Prelude only) for selected mathematical
+  invariants used by the Sep 24, 2026 factor-2 SCS algorithm (not linked to or
+  verifying the C11/Python implementation in `src/scs2_core.c` / `scs2core/scs2.py`):
 
-    1. `vertex_balance_identity`        — Exact hierarchical vertex balance (Lemma 2.2)
-    2. `ordered_window_up_cost`         — Exact up-edge cost `d - b` for both `c <= b` and `c > b` (Lemma 4.1)
-    3. `periodic_agree_same_period`     — Equal-period agreement bound `< p` (Lemma 3.4a)
-    4. `periodic_agree_pq`              — Two-period Fine-Wilf agreement bound `< p + q` (Lemma 3.4b)
-    5. `one_free_period_budget`         — Collective k-layer budget leaving one free period (Lemma 6.1)
-    6. `factor_two_approximation_bound` — Certified `|T| <= 2 * W <= 2 * OPT` (Theorem 1.1 & 6.3)
-    7. `shibata_greedy_exceeds_two`     — Exact proof that `(9k+2)/(4k+4) > 2` for all `k >= 7` (0 extra postulates)
+  Periodicity lemmas (1 strong-induction lemma + 2 algebraic corollaries):
+    - `periodic_eq_mod`            — `p`-periodicity reduces `A n` to `A (n % p)`
+    - `periodic_agree_same_period` — Equal-period agreement bound `< p` (Lemma 3.4a)
+    - `periodic_agree_pq`          — Weakened two-period agreement bound `< p + q` (Lemma 3.4b)
 
-  Zero Mathlib dependencies; compiles directly with Lean 4.24.0 Prelude only.
+  Elementary budget & arithmetic checks (`omega`):
+    - `vertex_balance_identity`        — Hierarchical vertex degree balance (Lemma 2.2)
+    - `ordered_window_up_cost`         — Ordered window transition up-cost `d - b` (Lemma 4.1)
+    - `one_free_period_budget`         — Collective k-layer budget leaving `p` free (Lemma 6.1)
+    - `factor_two_approximation_bound` — `W <= opt` and `added <= W` implies `W + added <= 2 * opt`
+    - `shibata_greedy_exceeds_two`     — Elementary check: `2 * (4k + 4) < 9k + 2` for `k >= 7`
 -/
 
 namespace SCS2Core
@@ -165,12 +166,8 @@ theorem factor_two_approximation_bound (W opt addedCost tLen : Nat)
     tLen ≤ 2 * W ∧ tLen ≤ 2 * opt := by
   omega
 
-/-- **Theorem 7 (`shibata_greedy_exceeds_two`):**
-Exact arithmetic certification of Hiroki Shibata's September 1, 2026 disproof of the
-38-year-old Greedy Superstring Conjecture (`arXiv:2609.01365v1`, `ρ_k ≥ (9k+2)/(4k+4)`):
-for every integer `k ≥ 7` (in particular every even `k ≥ 10`), `(9k + 2) / (4k + 4) > 2`,
-strictly exceeding factor 2 (approaching `9/4 = 2.25`), whereas `SCS2Core` is unconditionally
-bounded by `2 * OPT`. -/
+/-- Elementary arithmetic check (`omega`): for `k >= 7` (in particular even `k >= 10`
+in Shibata's construction `arXiv:2609.01365v1`), `(9k + 2) / (4k + 4) > 2`. -/
 theorem shibata_greedy_exceeds_two (k : Nat) (hk : 7 ≤ k) :
     2 * (4 * k + 4) < 9 * k + 2 := by
   omega
@@ -179,6 +176,7 @@ end SCS2Core
 
 #print axioms SCS2Core.vertex_balance_identity
 #print axioms SCS2Core.ordered_window_up_cost
+#print axioms SCS2Core.periodic_eq_mod
 #print axioms SCS2Core.periodic_agree_same_period
 #print axioms SCS2Core.periodic_agree_pq
 #print axioms SCS2Core.one_free_period_budget

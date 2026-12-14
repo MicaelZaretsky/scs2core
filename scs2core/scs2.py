@@ -35,7 +35,7 @@ def _load_c11_lib() -> Optional[ctypes.CDLL]:
             try:
                 lib = ctypes.CDLL(str(p))
                 lib.scs2_forced_counts.argtypes = [
-                    ctypes.c_char_p,
+                    ctypes.c_void_p,
                     ctypes.c_uint32,
                     ctypes.c_uint32,
                     ctypes.POINTER(ctypes.c_uint32),
@@ -50,7 +50,7 @@ def _load_c11_lib() -> Optional[ctypes.CDLL]:
                 lib.scs2_forced_counts.restype = ctypes.c_int
                 if hasattr(lib, "scs2_base_edges"):
                     lib.scs2_base_edges.argtypes = [
-                        ctypes.c_char_p,
+                        ctypes.c_void_p,
                         ctypes.c_uint32,
                         ctypes.c_uint32,
                         ctypes.POINTER(ctypes.c_uint32),
@@ -336,6 +336,7 @@ def compute_forced_counts(req: List[str], *, use_c11: bool = True) -> Tuple[Set[
         if max_cap <= _C11_MAX_SUBSTRINGS:
             parts = [s.encode("ascii") for s in req]
             flat = b"".join(parts)
+            flat_buf = ctypes.create_string_buffer(flat, len(flat))
             n_req = len(parts)
             offs = (ctypes.c_uint32 * n_req)()
             lens = (ctypes.c_uint32 * n_req)()
@@ -350,7 +351,7 @@ def compute_forced_counts(req: List[str], *, use_c11: bool = True) -> Tuple[Set[
             out_m = (ctypes.c_int32 * (max_cap + 1))()
             out_W = ctypes.c_int64(0)
             rc = _C11_LIB.scs2_forced_counts(
-                flat,
+                flat_buf,
                 ctypes.c_uint32(len(flat)),
                 ctypes.c_uint32(n_req),
                 offs,
@@ -465,6 +466,7 @@ def _compute_base_edges_fast(
         if max_cap <= _C11_MAX_SUBSTRINGS:
             parts = [s.encode("ascii") for s in req]
             flat = b"".join(parts)
+            flat_buf = ctypes.create_string_buffer(flat, len(flat))
             n_req = len(parts)
             offs = (ctypes.c_uint32 * n_req)()
             lens = (ctypes.c_uint32 * n_req)()
@@ -481,7 +483,7 @@ def _compute_base_edges_fast(
             out_d = (ctypes.c_int32 * (max_cap + 1))()
             out_W = ctypes.c_int64(0)
             rc = _C11_LIB.scs2_base_edges(
-                flat,
+                flat_buf,
                 ctypes.c_uint32(len(flat)),
                 ctypes.c_uint32(n_req),
                 offs,
@@ -877,11 +879,10 @@ def fulfill_host_requests(
             assert ah + bun.child_p < eh <= bh - bun.child_p
         positioned.append((ah, bh, idx, bun, req_ends_h))
 
-    # Order with j first, then remaining in increasing (ah, bh)
+    # Order remaining bundles in increasing (ah, bh)
     others = [item for item in positioned if item[2] != j_idx]
     others.sort(key=lambda it: (it[0], it[1], it[2]))
     j_item = next(item for item in positioned if item[2] == j_idx)
-    ordered_bundles = [j_item] + others
 
     # Build host closed excursion (cost == q)
     host_wins: List[Tuple[int, int]] = []
@@ -1044,7 +1045,6 @@ def scs_2approx(strings: Sequence[str], *, use_c11: bool = True) -> SCSResult:
         a_c, b_c = rec.a_child, rec.b_child
 
         # 5.4 Distribute remaining budgets
-        rH = coll_layers[-1].f(a_c)
         rL = coll_layers[0].l(a_c)
         if rL + K >= b_c:
             # Collective block of top k layers
